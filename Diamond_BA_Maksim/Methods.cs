@@ -1,6 +1,8 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Integration;
+using System.Globalization;
 
 namespace Diamond_BA_Maksim
 {
@@ -10,11 +12,11 @@ namespace Diamond_BA_Maksim
         private int _id = 1;
         internal List<Diamond.Core.Models.LegalStatusEvent> Start(string path, string subCode)
         {
-            List<Diamond.Core.Models.LegalStatusEvent> legalStatusEvents = new();
+            var legalStatusEvents = new List<Diamond.Core.Models.LegalStatusEvent>();
 
-            DirectoryInfo directory = new(path);
+            var directory = new DirectoryInfo(path);
 
-            List<string> files = new();
+            var files =  new List<string>();
 
             foreach (var file in directory.GetFiles("*.tetml", SearchOption.AllDirectories))
             {
@@ -23,7 +25,7 @@ namespace Diamond_BA_Maksim
 
             XElement tet;
 
-            List<XElement> xElements = new();
+            var xElements = new List<XElement>();
 
             foreach (var item in files)
             {
@@ -31,7 +33,7 @@ namespace Diamond_BA_Maksim
 
                 tet = XElement.Load(item);
 
-                if(subCode is "4")
+                if(subCode == "4")
                 {
                     xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
                         .SkipWhile(val => !val.Value.StartsWith("OBJAVA PROŠIRENIH EVROPSKIH PATEN TA UPISANIH U REGISTAR PATENATA"))
@@ -56,25 +58,41 @@ namespace Diamond_BA_Maksim
                         legalStatusEvents.Add(MakeNote(note, subCode, "BA"));
                     }
                 }
+
+                if (subCode == "31")
+                {
+                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                        .SkipWhile(val => !val.Value.StartsWith("БЈАВА ЗАХТЈЕВА"))
+                        .TakeWhile(val => !val.Value.StartsWith("INDEKS BROJEVA OBJA"))
+                        .ToList();
+
+                    var notes = Regex.Split(MakeText(xElements, subCode), @"(?=\(51\)\s.+)", RegexOptions.Singleline)
+                        .Where(val => !string.IsNullOrEmpty(val) && val.StartsWith("(51)")).ToList();
+
+                    foreach (var note in notes)
+                    {
+                        legalStatusEvents.Add(MakeNote(note, subCode, "AC"));
+                    }
+                }
             }
             return legalStatusEvents;
         }
         internal Diamond.Core.Models.LegalStatusEvent MakeNote(string note, string subCode, string sectionCode)
         {
-            Diamond.Core.Models.LegalStatusEvent legalStatus = new()
+            var legalStatus = new Diamond.Core.Models.LegalStatusEvent()
             {
                 Id = _id++,
                 SectionCode = sectionCode,
                 SubCode = subCode,
                 GazetteName = Path.GetFileName(_currentFileName.Replace(".tetml", ".pdf")),
                 CountryCode = "BA",
-                Biblio = new(),
-                LegalEvent = new()
+                Biblio = new Biblio(),
+                LegalEvent = new LegalEvent()
             };
 
-            if(subCode is "4")
+            if(subCode == "4")
             {
-                Integration.EuropeanPatent europeanPatent = new();
+                var europeanPatent = new Integration.EuropeanPatent();
 
                 foreach (var inid in MakeInids(note,subCode))
                 {
@@ -235,11 +253,250 @@ namespace Diamond_BA_Maksim
                 }
                 legalStatus.Biblio.EuropeanPatents.Add(europeanPatent);
             }
+
+            if (subCode == "31")
+            {
+                var europeanPatent = new Integration.EuropeanPatent();
+
+                var inids = MakeInids(note, subCode);
+
+                foreach (var inid in inids)
+                {
+                    if (inid.StartsWith("(96)"))
+                    {
+                        var tmp = Regex.Split(inid.Replace("(96)", "").Replace("(97)","").Trim(), "\n").Where(val => !string.IsNullOrEmpty(val) && val != ".").ToList();
+
+                        if (tmp.Count == 2)
+                        {
+                            for (var i = 0; i < tmp.Count; i++)
+                            {
+                                if (i == 0)
+                                {
+                                    var match96 = Regex.Match(tmp[0].Trim(), @"^(?<code>[A-Z]{2})\s+(?<num>.+?),?\s+(?<date>\d{1,2}/\d{1,2}/\d{4})$");
+
+                                    if (match96.Success && DateTime.TryParseExact(match96.Groups["date"].Value, "M/d/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var appDate))
+                                    {
+                                        europeanPatent.AppCountry = match96.Groups["code"].Value;
+                                        europeanPatent.AppNumber = match96.Groups["num"].Value.Trim();
+                                        europeanPatent.AppDate = appDate.ToString("yyyy'/'MM'/'dd", CultureInfo.InvariantCulture);
+                                    }
+                                    else
+                                    {
+                                        Console.WriteLine($"{inid} --- 96 regex or date wrong");
+                                    }
+                                }
+
+                                if (i == 1)
+                                {
+                                    var match97 = Regex.Match(tmp[i].Trim(), @"^(?<num>.+?),?\s+(?<date>\d{1,2}/\d{1,2}/\d{4})(?=\s|,|$)");
+
+                                    if (match97.Success && DateTime.TryParseExact(match97.Groups["date"].Value, "M/d/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var pubDate))
+                                    {
+                                        europeanPatent.PubNumber = match97.Groups["num"].Value.Replace(" ", "").Trim();
+                                        europeanPatent.PubDate = pubDate.ToString("yyyy'/'MM'/'dd", CultureInfo.InvariantCulture);
+                                    }
+                                    else
+                                    {
+                                        Console.WriteLine($"{tmp[i]} --- 97 regex or date wrong");
+                                    }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            var match96 = Regex.Match(inid.Replace("(96)", "").Replace("(97)", "").Trim(), @"^(?<code>[A-Z]{2})\s+(?<num>.+?),?\s+(?<date>\d{1,2}/\d{1,2}/\d{4})$");
+
+                            if (match96.Success && DateTime.TryParseExact(match96.Groups["date"].Value, "M/d/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var appDate))
+                            {
+                                europeanPatent.AppCountry = match96.Groups["code"].Value;
+                                europeanPatent.AppNumber = match96.Groups["num"].Value.Trim();
+                                europeanPatent.AppDate = appDate.ToString("yyyy'/'MM'/'dd", CultureInfo.InvariantCulture);
+                            }
+                            else
+                            {
+                                Console.WriteLine($"{inid} --- 96 regex or date wrong");
+                            }
+                        }
+                    }
+                    else if (inid.StartsWith("(97)"))
+                    {
+                        var tmp = inid.Replace("(97)", "").Replace("\n", "").Replace("\r", "").Replace(".","").Trim();
+                        if (!string.IsNullOrEmpty(tmp))
+                        {
+                            var match97 = Regex.Match(tmp.Trim(), @"^(?<num>.+?),?\s+(?<date>\d{1,2}/\d{1,2}/\d{4})(?=\s|,|$)");
+
+                            if (match97.Success && DateTime.TryParseExact(match97.Groups["date"].Value, "M/d/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var pubDate))
+                            {
+                                europeanPatent.PubNumber = match97.Groups["num"].Value.Replace(" ", "").Trim();
+                                europeanPatent.PubDate = pubDate.ToString("yyyy'/'MM'/'dd", CultureInfo.InvariantCulture);
+                            }
+                            else
+                            {
+                                Console.WriteLine($"{tmp} --- 97 regex or date wrong");
+                            }
+                        }
+                    }
+                    else if (inid.StartsWith("(51)"))
+                    {
+                        var ipcrs = Regex.Split(inid.Replace("(51) MKP", "").Replace("\r", ""), @"\n").Where(val => !string.IsNullOrEmpty(val)).ToList();
+
+                        foreach (var ipcr in ipcrs)
+                        {
+                            if (ipcr.Contains("(97)"))
+                            {
+                                var match = Regex.Match(ipcr.Trim(), @"(?<class>.+)\s?(?<ver>\d{4})\s?\(97");
+
+                                if (match.Success)
+                                {
+                                    legalStatus.Biblio.Ipcs.Add(new Ipc
+                                    {
+                                        Class = match.Groups["class"].Value.Trim(),
+                                        Date = match.Groups["ver"].Value.Trim()
+                                    });
+                                }
+                                else
+                                {
+                                    Console.WriteLine($"{ipcr.Trim()} --- 51 regex wrong");
+                                }
+                            }
+                            else
+                            {
+                                var match = Regex.Match(ipcr.Trim(), @"(?<class>.+)\s?(?<ver>\d{4})");
+
+                                if (match.Success)
+                                {
+                                    legalStatus.Biblio.Ipcs.Add(new Ipc
+                                    {
+                                        Class = match.Groups["class"].Value.Trim(),
+                                        Date = match.Groups["ver"].Value.Trim()
+                                    });
+                                }
+                                else
+                                {
+                                    Console.WriteLine($"{ipcr.Trim()} --- 51 regex wrong");
+                                }
+                            }
+                        }
+                    }
+                    else if (inid.StartsWith("(31)"))
+                    {
+                        var priorities = Regex.Split(inid.Replace("(31)", "").Replace("(32)", "").Replace("(33)", "").Replace("..","").Replace(" . "," ").Replace(". "," ").Replace("  ", " ").Trim(), "\n")
+                            .Where(val => !string.IsNullOrEmpty(val)).ToList();
+
+                        foreach (var priority in priorities)
+                        {
+                            var match = Regex.Match(priority.Trim(), @"(?<num>.+)\s(?<date>\d{4}-\d{2}-\d{2})\s(?<code>[A-Z]{2})");
+
+                            if (match.Success)
+                            {
+                                legalStatus.Biblio.Priorities.Add(new Priority()
+                                {
+                                    Country = match.Groups["code"].Value.Trim(),
+                                    Number = match.Groups["num"].Value.Trim(),
+                                    Date = match.Groups["date"].Value.Replace("-","/").Trim()
+                                });
+                            }
+                            else
+                            {
+                                Console.WriteLine($"{priority} --- 30 regex wrong");
+                            }
+                        }
+                    }
+                    else if (inid.StartsWith("(54)"))
+                    {
+                        legalStatus.Biblio.Titles.Add(new Title
+                        {
+                            Language = "EN",
+                            Text = inid.Replace("(54)", "").Replace("\r", "").Replace("\n", " ").Trim()
+                        });
+                    }
+                    else if (inid.StartsWith("(72)"))
+                    {
+                        var inventors = Regex.Split(inid.Replace("(72)", "").Replace("\r", "").Replace("\n", " ").Replace(",,", ",").Replace("  "," ").Trim(), @"(?<=,\s[A-Z]{2})\s+(?=[\p{Lu}][\p{Lu}\p{M}'’ -]*,)")
+                            .Where(x => !string.IsNullOrWhiteSpace(x))
+                            .ToList();
+
+                        foreach (var inventor in inventors)
+                        {
+                            var match = Regex.Match(inventor.Trim(), @"^(?<name>[^,]+,[^,]+),\s*(?<adress>.+),\s*(?<code>[A-Z]{2})$");
+
+                            if (match.Success)
+                            {
+                                legalStatus.Biblio.Inventors.Add(new PartyMember()
+                                {
+                                    Country = match.Groups["code"].Value.Trim(),
+                                    Address1 = match.Groups["adress"].Value.Trim(),
+                                    Name = match.Groups["name"].Value.Replace(",","").Trim()
+                                });
+                            }
+                            else
+                            {
+                                var match1 = Regex.Match(inventor.Trim(), @"^(?<name>.+?),\s*(?<adress>.+),\s*(?<code>[A-Z]{2})$");
+
+                                if (match1.Success)
+                                {
+                                    legalStatus.Biblio.Inventors.Add(new PartyMember()
+                                    {
+                                        Country = match1.Groups["code"].Value.Trim(),
+                                        Address1 = match1.Groups["adress"].Value.Trim(),
+                                        Name = match1.Groups["name"].Value.Trim()
+                                    });
+                                }
+                                else
+                                {
+                                    Console.WriteLine($"{inventor} --- 72 regex wrong");
+                                }
+                            }
+                        }
+                    }
+                    else if (inid.StartsWith("(71)"))
+                    {
+                        var applicants = Regex.Split(inid.Replace("(71)", "").Replace("(72)", "").Replace("\r", "").Replace("\n", " ").Replace(",,", ",").Replace("  ", " ").Trim(), @"(?<=,\s[A-Z]{2})\s+(?=[\p{Lu}][\p{Lu}\p{M}'’ -]*,)")
+                            .Where(x => !string.IsNullOrWhiteSpace(x))
+                            .ToList();
+
+                        foreach (var applicant in applicants)
+                        {
+                            var match = Regex.Match(applicant.Trim(), @"^(?<name>.+?),\s*(?<adress>.+),\s*(?<code>[A-Z]{2})$");
+
+                            if (match.Success)
+                            {
+                                legalStatus.Biblio.Applicants.Add(new PartyMember()
+                                {
+                                    Country = match.Groups["code"].Value.Trim(),
+                                    Address1 = match.Groups["adress"].Value.Trim(),
+                                    Name = match.Groups["name"].Value.Trim()
+                                });
+                            }
+                            else
+                            {
+                                Console.WriteLine($"{applicant} --- 71 regex wrong");
+                            }
+                        }
+                    }
+
+                    else
+                    {
+                        Console.WriteLine($"{inid}  --- not process");
+                    }
+                }
+                legalStatus.Biblio.EuropeanPatents.Add(europeanPatent);
+            }
             return legalStatus;
         }
         internal string MakeText(List<XElement> xElements, string subCode)
         {
             var sb = new StringBuilder();
+
+            if (subCode == "31")
+            {
+                foreach (var xElement in xElements)
+                {
+                    sb = sb.AppendLine(xElement.Value);
+                }
+
+                return sb.ToString();
+            }
 
             foreach (var xElement in xElements)
             {
@@ -250,6 +507,37 @@ namespace Diamond_BA_Maksim
         internal List<string> MakeInids (string note, string subCode)
         {
             var inids = new List<string>();
+
+            if (subCode == "31")
+            {
+                var match31 = Regex.Match(note, @"(?<inid51>\(51\)\s.+)(?<other>\(96\).+)(?<inid31>\(31\).+)(?<other2>\(54\).+)", RegexOptions.Singleline);
+
+                if (match31.Success)
+                {
+                    inids = Regex.Split(match31.Groups["other"].Value.Trim(), @"(?=\(\d{2}\).+)").Where(val => !string.IsNullOrEmpty(val)).ToList();
+                    inids.Add(match31.Groups["inid51"].Value.Trim());
+                    inids.Add(match31.Groups["inid31"].Value.Trim());
+
+                    var inidsTmp = Regex.Split(match31.Groups["other2"].Value.Trim(), @"(?=\(\d{2}\).+)").Where(val => !string.IsNullOrEmpty(val)).ToList();
+                    inids.AddRange(inidsTmp);
+                }
+                else
+                {
+                    var match31second = Regex.Match(note, @"(?<inid51>\(51\)\s.+)(?<other>\(96\).+)", RegexOptions.Singleline);
+
+                    if (match31second.Success)
+                    {
+                        inids = Regex.Split(match31second.Groups["other"].Value.Trim(), @"(?=\(\d{2}\).+)").Where(val => !string.IsNullOrEmpty(val)).ToList();
+                        inids.Add(match31second.Groups["inid51"].Value.Trim());
+                    }
+                    else
+                    {
+                        Console.WriteLine(note + "--- not split inids");
+                    }
+                }
+
+                return inids;
+            }
 
             var match = Regex.Match(note, @"(?<firstPart>.+)\s(?<priority>\(31\).+)\s(?<secondPart>\(96\).+)\s(?<inid57>\(57\).+)\s(?<note>Broj.+)", RegexOptions.Singleline);
 
