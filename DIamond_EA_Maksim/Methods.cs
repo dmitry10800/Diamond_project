@@ -13,7 +13,7 @@ namespace DIamond_EA_Maksim
         private string _currentFileName;
         private int _id = 1;
 
-        internal List<Diamond.Core.Models.LegalStatusEvent> Start (string path, string subCode)
+        internal List<Diamond.Core.Models.LegalStatusEvent> Start(string path, string subCode)
         {
             var statusEvents = new List<Diamond.Core.Models.LegalStatusEvent>();
 
@@ -36,7 +36,7 @@ namespace DIamond_EA_Maksim
 
                 tet = XElement.Load(tetml);
 
-                if(subCode == "5")
+                if (subCode == "5")
                 {
                     xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
                              .SkipWhile(val => !val.Value.StartsWith("FA9A ОТЗЫВ ЗАЯВКИ "))
@@ -53,93 +53,106 @@ namespace DIamond_EA_Maksim
                     }
                 }
                 else
-                if (subCode == "9")
-                {
-                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
-                             .SkipWhile(val => !val.Value.StartsWith("PC1A РЕГИСТРАЦИЯ ПЕРЕДАЧИ ПРАВА НА ЕВРАЗИЙСКУЮ ЗАЯВКУ ПУТЕМ УСТУПКИ ПРАВА"))
-                             .TakeWhile(val => !val.Value.StartsWith("Период публикации сведений в бюллетене"))
-                             .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
-                             .ToList();
-
-                    var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=\d{9}\s[A-Z])")
-                        .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("2")).ToList();
-
-                    foreach (var note in notes)
-                    {
-                        statusEvents.Add(SplitNote(note, subCode, "PC1A"));
-                    }
-                }
-                else
-                if (subCode == "11")
-                {
-                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
-                            .SkipWhile(val => !val.Value.StartsWith("MK4A ПРЕКРАЩЕНИЕ ДЕЙСТВИЯ ЕВРАЗИЙСКОГО ПАТЕНТА ВВИДУ ИСТЕЧЕНИЯ СРОКА ДЕЙСТВИЯ "))
-                            .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
-                            .ToList();
-
-                    var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=0\d{5}\s)")
-                        .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
-
-                    foreach (var note in notes)
-                    {
-                        statusEvents.Add(SplitNote(note, subCode, "MK"));
-                    }
-                }
-                else
-                 if (subCode  == "12")
-                 {
-                     xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
-                            .SkipWhile(val => !val.Value.StartsWith("MM4A ДОСРОЧНОЕ ПРЕКРАЩЕНИЕ ДЕЙСТВИЯ ЕВРАЗИЙСКОГО ПАТЕНТА ИЗ-ЗА НЕУПЛАТЫ В УСТАНОВЛЕННЫЙ СРОК"))
-                            .TakeWhile(val => !val.Value.StartsWith("Период публикации сведений в бюллетене"))
-                            .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
-                            .ToList();
-                    if (xElements.Count == 0 || xElements == null)
+                    if (subCode == "9")
                     {
                         xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
-                            .ToList();
+                                 .SkipWhile(val => !val.Value.StartsWith("PC1A РЕГИСТРАЦИЯ ПЕРЕДАЧИ ПРАВА НА ЕВРАЗИЙСКУЮ ЗАЯВКУ ПУТЕМ УСТУПКИ ПРАВА"))
+                                 .TakeWhile(val => !val.Value.StartsWith("Период публикации сведений в бюллетене"))
+                                 .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
+                                 .ToList();
+
+                        var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=\d{9}\s[A-Z])")
+                            .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("2")).ToList();
+
+                        foreach (var note in notes)
+                        {
+                            statusEvents.Add(SplitNote(note, subCode, "PC1A"));
+                        }
                     }
+                    else
+                        if (subCode == "11")
+                        {
+                            xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                    .SkipWhile(val => !val.Value.StartsWith("MK4A ПРЕКРАЩЕНИЕ ДЕЙСТВИЯ ЕВРАЗИЙСКОГО ПАТЕНТА ВВИДУ ИСТЕЧЕНИЯ СРОКА ДЕЙСТВИЯ "))
+                                    .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
+                                    .ToList();
 
-                    var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=0\d{5}\s)")
-                        .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
+                            if (xElements.Count == 0 || xElements == null)
+                            {
+                                xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                    .ToList();
+                            }
+
+                            var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=0\d{5}\s)")
+                                .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
+
+                            foreach (var note in notes)
+                            {
+                                statusEvents.Add(SplitNote(note, subCode, "MK4A"));
+                            }
+                        }
+                        else
+                            if (subCode == "12")
+                            {
+                                xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                       .SkipWhile(val => !val.Value.StartsWith("MM4A ДОСРОЧНОЕ ПРЕКРАЩЕНИЕ ДЕЙСТВИЯ ЕВРАЗИЙСКОГО ПАТЕНТА ИЗ-ЗА НЕУПЛАТЫ В УСТАНОВЛЕННЫЙ СРОК"))
+                                       .TakeWhile(val => !val.Value.StartsWith("Период публикации сведений в бюллетене"))
+                                       .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
+                                       .ToList();
+
+                                if (xElements.Count == 0 || xElements == null)
+                                {
+                                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                        .ToList();
+                                }
+
+                                var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=0\d{5}\s)")
+                                    .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
 
 
-                    foreach (var note in notes)
-                    {
-                        statusEvents.Add(SplitNote(note, subCode, "MK"));
-                    }
-                }
-                else
-                if (subCode == "14")
-                {
-                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
-                           .SkipWhile(val => !val.Value.StartsWith("NF4A ВОССТАНОВЛЕНИЕ ПРАВА НА ЕВРАЗИЙСКИЙ ПАТЕНТ (18)"))
-                           .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
-                           .ToList();
+                                foreach (var note in notes)
+                                {
+                                    statusEvents.Add(SplitNote(note, subCode, "MK"));
+                                }
+                            }
+                            else
+                                if (subCode == "14")
+                                {
+                                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                           .SkipWhile(val => !val.Value.StartsWith("NF4A ВОССТАНОВЛЕНИЕ ПРАВА НА ЕВРАЗИЙСКИЙ ПАТЕНТ (18)"))
+                                           .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
+                                           .ToList();
 
-                    var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=\d{6}\s[A-Z])")
-                        .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
+                                    if (xElements.Count == 0 || xElements == null)
+                                    {
+                                        xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                            .ToList();
+                                    }
 
-                    foreach (var note in notes)
-                    {
-                        statusEvents.Add(SplitNote(note, subCode, "NF4A"));
-                    }
-                }
-                else
-                if (subCode == "31")
-                {
-                    xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
-                             .SkipWhile(val => !val.Value.StartsWith("PC4A РЕГИСТРАЦИЯ ПЕРЕДАЧИ ПРАВА НА ЕВРАЗИЙСКИЙ ПАТЕНТ ПУТЕМ УСТУПКИ ПРАВА (53)") && !val.Value.StartsWith("PC4A РЕГИСТРАЦИЯ ПЕРЕДАЧИ ПРАВА НА ЕВРАЗИЙСКИЙ ПАТЕНТ ПУТЕМ УСТУПКИ ПРАВА (86)"))
-                             .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
-                             .ToList();
+                                    var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=\d{6}\s[A-Z])")
+                                        .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
 
-                    var notes = Regex.Split(BuildText(xElements).Replace("\r","").Replace("\n"," "), @"(?=[0-9]{6}\s[A-Z])")
-                        .Where(val => !string.IsNullOrEmpty(val)).Where( val => val.StartsWith("0")).ToList();
+                                    foreach (var note in notes)
+                                    {
+                                        statusEvents.Add(SplitNote(note, subCode, "NF4A"));
+                                    }
+                                }
+                                else
+                                    if (subCode == "31")
+                                    {
+                                        xElements = tet.Descendants().Where(val => val.Name.LocalName == "Text")
+                                                 .SkipWhile(val => !val.Value.StartsWith("PC4A РЕГИСТРАЦИЯ ПЕРЕДАЧИ ПРАВА НА ЕВРАЗИЙСКИЙ ПАТЕНТ ПУТЕМ УСТУПКИ ПРАВА (53)") && !val.Value.StartsWith("PC4A РЕГИСТРАЦИЯ ПЕРЕДАЧИ ПРАВА НА ЕВРАЗИЙСКИЙ ПАТЕНТ ПУТЕМ УСТУПКИ ПРАВА (86)"))
+                                                 .TakeWhile(val => !val.Value.StartsWith("ЕВРАЗИЙСКАЯ ПАТЕНТНАЯ ОРГАНИЗАЦИЯ (ЕАПО)"))
+                                                 .ToList();
 
-                    foreach (var note in notes)
-                    {
-                        statusEvents.Add(SplitNote(note, subCode, "PC4A"));
-                    }
-                }
+                                        var notes = Regex.Split(BuildText(xElements).Replace("\r", "").Replace("\n", " "), @"(?=[0-9]{6}\s[A-Z])")
+                                            .Where(val => !string.IsNullOrEmpty(val)).Where(val => val.StartsWith("0")).ToList();
+
+                                        foreach (var note in notes)
+                                        {
+                                            statusEvents.Add(SplitNote(note, subCode, "PC4A"));
+                                        }
+                                    }
             }
             return statusEvents;
         }
@@ -162,7 +175,7 @@ namespace DIamond_EA_Maksim
                 SectionCode = sectionCode,
                 SubCode = subCode,
                 Id = _id++,
-                GazetteName = Path.GetFileName(_currentFileName.Replace(".tetml", ".pdf"))             
+                GazetteName = Path.GetFileName(_currentFileName.Replace(".tetml", ".pdf"))
             };
 
             var biblio = new Biblio()
@@ -177,7 +190,7 @@ namespace DIamond_EA_Maksim
             };
             var noteTranslation = new NoteTranslation();
 
-            legal.NewBiblio= new Biblio()
+            legal.NewBiblio = new Biblio()
             {
                 Applicants = new List<PartyMember>(),
                 Assignees = new List<PartyMember>()
@@ -200,12 +213,12 @@ namespace DIamond_EA_Maksim
 
                     noteTranslation.Language = "EN";
                     noteTranslation.Type = "INID";
-                    noteTranslation.Tr = "|| Application publication Bulletin No. | " + match.Groups["note"].Value.Replace("N o", "No.").Trim() 
+                    noteTranslation.Tr = "|| Application publication Bulletin No. | " + match.Groups["note"].Value.Replace("N o", "No.").Trim()
                         + "\n" + "|| Publication date of notice | " + match.Groups["noteDate"].Value.Replace(".", "/").Trim();
 
                     legalEvent.Translations.Add(noteTranslation);
 
-                    legalEvent.Date = match.Groups["leDate"].Value.Replace(".","/").Trim();
+                    legalEvent.Date = match.Groups["leDate"].Value.Replace(".", "/").Trim();
                 }
                 else
                 {
@@ -237,7 +250,7 @@ namespace DIamond_EA_Maksim
                 legal.LegalEvent = legalEvent;
                 legal.Biblio = biblio;
             }
-            if( subCode == "9")
+            if (subCode == "9")
             {
                 var match = Regex.Match(note.Trim(), @"(?<appNum>\d+)\s(?<appKind>\D\d+)\s(?<date43>\d{4}.\d{2}.\d{2})\s(?<note>N\s?o\s?\d+)\s(?<applicants>.+)\s(?<leDate>\d{4}.\d{2}.\d{2})\s(?<noteDate>\d{4}.\d{2}.\d{2})");
 
@@ -277,7 +290,7 @@ namespace DIamond_EA_Maksim
                     {
                         for (var i = 0; i < applicants.Count; i++)
                         {
-                            if(i == applicants.Count - 1)
+                            if (i == applicants.Count - 1)
                             {
                                 var match1 = Regex.Match(applicants[i].Trim(), @"(?<name>.+)\((?<country>[A-Z]{2})");
                                 if (match1.Success)
@@ -313,7 +326,7 @@ namespace DIamond_EA_Maksim
                     }
                     else
                     {
-                        for (var i = 0; i < applicants.Count/2; i++)
+                        for (var i = 0; i < applicants.Count / 2; i++)
                         {
                             var match1 = Regex.Match(applicants[i].Trim(), @"(?<name>.+)\((?<country>[A-Z]{2})");
                             if (match1.Success)
@@ -334,7 +347,7 @@ namespace DIamond_EA_Maksim
                         }
 
 
-                        for (var i = applicants.Count/2; i < applicants.Count; i++)
+                        for (var i = applicants.Count / 2; i < applicants.Count; i++)
                         {
                             var match1 = Regex.Match(applicants[i].Trim(), @"(?<name>.+)\((?<country>[A-Z]{2})");
                             if (match1.Success)
@@ -361,7 +374,7 @@ namespace DIamond_EA_Maksim
                 legal.LegalEvent = legalEvent;
                 legal.Biblio = biblio;
             }
-            if(subCode == "11")
+            if (subCode == "11")
             {
                 var match = Regex.Match(note.Trim(), @"(?<pubNum>\d+)\s(?<pubKind>[A-Z]\d+)\s(?<date45>\d{4}.\d{2}.\d{2})\s(?<noteNum>N\s?o\s?\d+)\s(?<appNum>\d+)\s(?<appDate>\d{4}.\d{2}.\d{2})\s(?<leDate>\d{4}.\d{2}.\d{2})\s(?<leNote>.+)\s(?<leNoteDate>\d{4}.\d{2}.\d{2})");
 
@@ -424,16 +437,37 @@ namespace DIamond_EA_Maksim
 
                         legalEvent.Date = match1.Groups["leDate"].Value.Replace(".", "/").Trim();
                     }
-                    else Console.WriteLine($"{note} 11 sub");
-                }
+                    else
+                    {
+                        var match2 = Regex.Match(note.Trim(), @"(?<num>\d+)\s(?<kind>\D\d?)\s(?<leDate>\d{4}.\d{2}.\d{2}),?\s(?<code>.+)\s(?<noteDate>\d{4}.\d{2}.\d{2})", RegexOptions.Singleline);
 
+                        if (match2.Success)
+                        {
+                            biblio.Publication.Number = match2.Groups["num"].Value.Trim();
+                            biblio.Publication.Kind = match2.Groups["kind"].Value.Trim();
+
+                            legalEvent.Date = match2.Groups["leDate"].Value.Replace(".", "/").Replace("-", "/").Trim();
+
+                            legalEvent.Note = "|| Код государства, в котором истёк срок действие патента | " + match2.Groups["code"].Value.Trim() +
+                                              "\n" + "|| Дата публикации извещения | " + match2.Groups["noteDate"].Value.Replace(".", "/").Trim();
+                            legalEvent.Language = "RU";
+                            noteTranslation.Language = "EN";
+                            noteTranslation.Type = "INID";
+                            noteTranslation.Tr = "|| Code of country where the patent expired | " + match2.Groups["code"].Value.Trim()
+                                + "\n" + "|| Publication date of notice | " + match2.Groups["noteDate"].Value.Replace(".", "/").Trim();
+                            legalEvent.Translations.Add(noteTranslation);
+
+                        }
+                        else Console.WriteLine($"{note} 11 sub");
+                    }
+                }
 
                 legal.LegalEvent = legalEvent;
                 legal.Biblio = biblio;
             }
             if (subCode == "12")
             {
-                var match = Regex.Match(note.Trim(), 
+                var match = Regex.Match(note.Trim(),
                     @"(?<pubNum>\d+)\s(?<date45>\d{4}.\d{2}.\d{2})\s(?<leNote1>.+)\s(?<leDate>\d{4}.\d{2}.\d{2})\s(?<leNote2>.+)\s(?<leNoteDate>\d{4}.\d{2}.\d{2})\s(?<pubKind>\D{1}\d{1,2})\s(?<leNum>.+)");
 
                 if (match.Success)
@@ -498,7 +532,7 @@ namespace DIamond_EA_Maksim
                     }
                     else
                     {
-                        var match2 = Regex.Match(note.Trim(), 
+                        var match2 = Regex.Match(note.Trim(),
                             @"(?<pubNum>\d+)\s(?<pubKind>\D{1}\d{1,2})\s(?<date45>\d{4}.\d{2}.\d{2})\s(?<leNum>.+?)\s(?<leNote1>[A-Z].+)\s(?<leDate>\d{4}.\d{2}.\d{2})\s(?<leNote2>.+)\s(?<leNoteDate>\d{4}.\d{2}.\d{2})");
 
                         if (match2.Success)
@@ -542,7 +576,7 @@ namespace DIamond_EA_Maksim
                                     date_45 = match3.Groups["date45"].Value.Replace(".", "/").Trim()
                                 };
 
-                                legalEvent.Note = "|| № Бюллетеня, в котором был опубликован патент | " 
+                                legalEvent.Note = "|| № Бюллетеня, в котором был опубликован патент | "
                                     + "\n" + "|| Код государства, на территории которого прекращено действие патента | " + match3.Groups["leNote1"].Value.Trim()
                                     + "\n" + "|| Код государства, на территории которого продолжается действие патента | " + match3.Groups["leNote2"].Value.Trim()
                                 + "\n" + "|| Дата публикации извещения | " + match3.Groups["leNoteDate"].Value.Replace(".", "/").Trim();
@@ -550,7 +584,7 @@ namespace DIamond_EA_Maksim
 
                                 noteTranslation.Language = "EN";
                                 noteTranslation.Type = "INID";
-                                noteTranslation.Tr = "|| Eurasian patent publication Bulletin No. | " 
+                                noteTranslation.Tr = "|| Eurasian patent publication Bulletin No. | "
                                     + "\n" + "|| Code of country on which territory the patent is terminated | " + match3.Groups["leNote1"].Value.Trim()
                                     + "\n" + "|| Code of country on which territory the patent is valid | " + match3.Groups["leNote2"].Value.Trim()
                                 + "\n" + "|| Publication date of notice | " + match3.Groups["leNoteDate"].Value.Replace(".", "/").Trim();
@@ -601,13 +635,9 @@ namespace DIamond_EA_Maksim
                                 }
                             }
                         }
-                       
-
                     }
-                   
+
                 }
-
-
                 legal.LegalEvent = legalEvent;
                 legal.Biblio = biblio;
             }
@@ -641,7 +671,29 @@ namespace DIamond_EA_Maksim
                     + "\n" + "|| Code of country in respect of which right to patent is restored | " + match.Groups["leNoteCountry"].Value.Trim();
                     legalEvent.Translations.Add(noteTranslation);
                 }
-                else Console.WriteLine($"{note} - 14");
+                else
+                {
+                    var match1 = Regex.Match(note.Trim(), @"(?<num>\d+)\s(?<kind>\D\d?)\s(?<note1>.+\d)\s(?<note2>.+)\s(?<leDate>\d{4}.\d{2}.\d{2})", RegexOptions.Singleline);
+
+                    if (match1.Success)
+                    {
+                        biblio.Publication.Number = match1.Groups["num"].Value.Trim();
+                        biblio.Publication.Kind = match1.Groups["kind"].Value.Trim();
+
+                        legalEvent.Date = match1.Groups["leDate"].Value.Replace(".", "/").Trim();
+
+                        legalEvent.Note = "|| Право на патент восстановлено за следующие годы действия патента | " + match1.Groups["note1"].Value.Trim()
+                            + "\n" + "|| Код государтсва, в отношении которого восстановлено право  на патент | " + match1.Groups["note2"].Value.Trim();
+                        legalEvent.Language = "RU";
+
+                        noteTranslation.Language = "EN";
+                        noteTranslation.Type = "INID";
+                        noteTranslation.Tr = "|| Right to patent is restored for the following years of patent validity | " + match1.Groups["note1"].Value.Trim()
+                            + "\n" + "|| Code of country in respect of which right to patent is restored | " + match1.Groups["note2"].Value.Trim();
+                        legalEvent.Translations.Add(noteTranslation);
+                    }
+                    else Console.WriteLine($"{note} - 14");
+                }
                 legal.LegalEvent = legalEvent;
                 legal.Biblio = biblio;
             }
@@ -671,7 +723,7 @@ namespace DIamond_EA_Maksim
                         Country = match.Groups["code2"].Value.Trim()
                     });
 
-                    legalEvent.Note = "|| № Бюллетеня, в котором был опубликован патент | " + match.Groups["note1"].Value.Replace("N", "№").Replace(" ", "").Replace("o","").Trim() +
+                    legalEvent.Note = "|| № Бюллетеня, в котором был опубликован патент | " + match.Groups["note1"].Value.Replace("N", "№").Replace(" ", "").Replace("o", "").Trim() +
                         " || Номер регистрации документа об уступке права | " + match.Groups["noteNum"].Value.Trim() +
                         " || Дата публикации извещения | " + match.Groups["noteDate"].Value.Trim();
                     legalEvent.Language = "RU";
